@@ -3,7 +3,7 @@
 import { esc, fmtValue, timeOf } from './util.js';
 import { state, metricIndex, blockStale, sourceState } from './state.js';
 
-const GAP = 12;
+const GAP = 16;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /* ---------- geometry ---------- */
@@ -37,12 +37,14 @@ function body(b, idx) {
   const tone = (m) => (m?.tone ? ` tone-${m.tone}` : '');
   switch (b.type) {
     case 'value': {
+      // the Inventory Control KPI tile: number, label with a coloured dot, optional note underneath
       const m = ms[0];
       if (!m) return '<div class="block-empty">No data picked</div>';
       const v = fmtValue(m, { big: true });
-      const sub = ms[1] ? `<div class="big-label">${esc(ms[1].label)}: <b class="${tone(ms[1])}">${esc(fmtValue(ms[1]))}</b></div>` : '';
-      return `<div class="big-wrap"><div class="big${b.colour ? '' : tone(m)}" style="--chars:${Math.max(3, v.length)}">${esc(v)}</div>
-        ${b.title ? `<div class="big-label">${esc(m.label)}</div>` : ''}${sub}</div>`;
+      const dot = b.colour ? `var(--${b.colour})` : m.tone && m.tone !== 'good' ? `var(--${m.tone})` : 'var(--muted)';
+      const note = ms[1] ? `<span class="note">${esc(ms[1].label)}: ${esc(fmtValue(ms[1]))}</span>` : '';
+      return `<div class="kpi-body"><span class="value${tone(m)}" style="--chars:${Math.max(3, v.length)}">${esc(v)}</span>
+        <span class="label"><span class="dot" style="--c:${dot}"></span><span>${esc(b.title || m.label)}</span></span>${note}</div>`;
     }
     case 'multi':
       if (!ms.length) return '<div class="block-empty">No data picked</div>';
@@ -80,6 +82,7 @@ function body(b, idx) {
 }
 
 function defaultTitle(b, idx) {
+  if (b.type === 'value') return ''; // a KPI tile: its name is the label under the number
   if (b.title) return b.title;
   if (b.type === 'clock' || b.type === 'text') return '';
   if (b.type === 'status') return 'Connections';
@@ -89,7 +92,7 @@ function defaultTitle(b, idx) {
 
 function blockEl(b, idx) {
   const el = document.createElement('section');
-  el.className = `block type-${b.type}${b.colour ? ' has-colour' : ''}${blockStale(b) ? ' stale' : ''}`;
+  el.className = `block type-${b.type}${blockStale(b) ? ' stale' : ''}`;
   el.dataset.id = b.id;
   if (b.colour) el.style.setProperty('--c', `var(--${b.colour})`);
   place(el, b);
@@ -135,7 +138,7 @@ function sizeGrid(view) {
   if (!gridEl) return;
   const { rows } = state.config.grid;
   const bar = view.querySelector('.edit-bar');
-  const avail = view.clientHeight - 24 - (bar ? bar.offsetHeight + 12 : 0);
+  const avail = view.clientHeight - 32 - (bar ? bar.offsetHeight + 12 : 0);
   const rowH = Math.max(40, Math.floor((avail - GAP * (rows - 1)) / rows));
   gridEl.style.setProperty('--rowh', `${rowH}px`);
 }
@@ -234,7 +237,7 @@ function startDrag(e, blk, b, mode) {
   let next = { ...start };
   let moved = false;
   const ghost = document.createElement('div');
-  ghost.className = 'ghost';
+  ghost.className = 'drop-ghost';
   place(ghost, b);
   gridEl.append(ghost);
   const tag = blk.querySelector('.size-tag');
