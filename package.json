@@ -1,0 +1,17 @@
+{
+  "name": "network-dashboard",
+  "version": "1.0.0",
+  "description": "Wall-screen dashboard of live figures from the hire, invoice and stock apps",
+  "private": true,
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

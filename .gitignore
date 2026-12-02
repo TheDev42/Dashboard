@@ -1,0 +1,3 @@
+# The saved layout and source settings (data/dashboard.json). It holds API keys: keep it out of git.
+data/
+node_modules/

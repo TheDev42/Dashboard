@@ -1,0 +1,34 @@
+services:
+  # One-off helper: creates ./data if needed and makes it writable by the app's user (uid 1000) before the app starts.
+  # It runs, exits, and stays stopped; that is normal.
+  data-perms:
+    image: alpine:3
+    command: sh -c "chown -R 1000:1000 /data || true"
+    volumes:
+      - ./data:/data
+    restart: "no"
+
+  dashboard:
+    build: .
+    container_name: dashboard
+    depends_on:
+      data-perms:
+        condition: service_completed_successfully
+    ports:
+      - "80:3000"   # host port 80 -> the dashboard. Change the 80 if something else is using it
+    volumes:
+      - ./data:/data   # the layout and source settings live here: data/dashboard.json
+    environment:
+      TZ: Europe/London
+      # Where the three apps are. Only used the first time (afterwards edit them on the Settings page)
+      HIRE_URL: "http://192.168.1.20"
+      INVOICES_URL: "http://192.168.1.21"
+      STOCK_URL: "http://192.168.1.22"
+      # Optional: their API_KEYs, if you set one in each app. Can also be typed in on the Settings page
+      # HIRE_API_KEY: ""
+      # INVOICES_API_KEY: ""
+      # STOCK_API_KEY: ""
+      # Optional: uncomment both to require a login (browser basic-auth prompt)
+      # AUTH_USER: admin
+      # AUTH_PASS: change-me
+    restart: unless-stopped
