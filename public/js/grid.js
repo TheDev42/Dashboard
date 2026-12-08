@@ -32,7 +32,12 @@ export function freeSpot(blocks, w, h, columns) {
 }
 
 /* ---------- one block's contents ---------- */
-function body(b, idx) {
+// Big number tile layout, with defaults for blocks saved before it existed
+export const tileStyle = (b) => ({ layout: 'number-top', nameSize: 's', numberSize: 'auto', align: 'left', wrap: 'wrap', hidePrefix: false, ...(b.style || {}) });
+// "In stock: 20m cable" -> "20m cable"
+const dropPrefix = (s) => String(s).replace(/^[^:]{1,30}:\s*/, '');
+
+export function body(b, idx) {
   const ms = b.metrics.map((ref) => idx.get(ref) || { ref, label: ref.split('.').slice(1).join('.'), value: null, missing: true });
   const tone = (m) => (m?.tone ? ` tone-${m.tone}` : '');
   switch (b.type) {
@@ -42,9 +47,13 @@ function body(b, idx) {
       if (!m) return '<div class="block-empty">No data picked</div>';
       const v = fmtValue(m, { big: true });
       const dot = b.colour ? `var(--${b.colour})` : m.tone && m.tone !== 'good' ? `var(--${m.tone})` : 'var(--muted)';
-      const note = ms[1] ? `<span class="note">${esc(ms[1].label)}: ${esc(fmtValue(ms[1]))}</span>` : '';
-      return `<div class="kpi-body"><span class="value${tone(m)}" style="--chars:${Math.max(3, v.length)}">${esc(v)}</span>
-        <span class="label"><span class="dot" style="--c:${dot}"></span><span>${esc(b.title || m.label)}</span></span>${note}</div>`;
+      const st = tileStyle(b);
+      const name = b.title || (st.hidePrefix ? dropPrefix(m.label) : m.label);
+      const noteLabel = st.hidePrefix ? dropPrefix(ms[1]?.label || '') : ms[1]?.label;
+      const note = ms[1] ? `<span class="note">${esc(noteLabel)}: ${esc(fmtValue(ms[1]))}</span>` : '';
+      const cls = `kpi-body lay-${st.layout} name-${st.nameSize} num-${st.numberSize} align-${st.align} ${st.wrap}${ms[1] ? '' : ' no-note'}`;
+      return `<div class="${cls}"><span class="value${tone(m)}" style="--chars:${Math.max(3, v.length)}">${esc(v)}</span>
+        <span class="label"><span class="dot" style="--c:${dot}"></span><span class="name">${esc(name)}</span></span>${note}</div>`;
     }
     case 'multi':
       if (!ms.length) return '<div class="block-empty">No data picked</div>';

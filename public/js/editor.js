@@ -2,6 +2,7 @@
 // picked from a table of every data name every app sends, with its value right now.
 import { esc, fmtValue, isList } from './util.js';
 import { state, metricIndex } from './state.js';
+import { body, tileStyle } from './grid.js';
 
 export const TYPES = [
   { id: 'value', name: 'Big number', about: 'One value, as large as fits', pick: 'one', lists: false },
@@ -14,6 +15,30 @@ export const TYPES = [
 ];
 const SIZES = [[1, 1], [2, 1], [2, 2], [3, 2], [4, 2], [3, 3], [4, 3], [4, 4], [6, 2], [6, 3], [6, 4], [8, 4], [12, 1], [12, 2]];
 const COLOURS = ['', 's1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'];
+// Big number tile layout choices: [setting, label, [[value, button text], ...]]
+const STYLE_CHOICES = [
+  ['layout', 'Arrangement', [['number-top', 'Number, then name'], ['name-top', 'Name, then number'], ['side', 'Name beside number']]],
+  ['numberSize', 'Number size', [['s', 'S'], ['m', 'M'], ['auto', 'Normal'], ['l', 'L'], ['xl', 'XL']]],
+  ['nameSize', 'Name size', [['s', 'S'], ['m', 'M'], ['l', 'L'], ['xl', 'XL']]],
+  ['align', 'Line up', [['left', 'Left'], ['center', 'Centre']]],
+  ['wrap', 'Long names', [['wrap', 'Wrap onto more lines'], ['one-line', 'One line, cut off']]],
+];
+
+// The block drawn at its real size on the grid, shrunk to fit the editor
+function previewHtml(b) {
+  const grid = document.querySelector('.dgrid');
+  const { columns } = state.config.grid;
+  const gap = 16;
+  const width = grid ? grid.clientWidth : 1200;
+  const colW = (width - gap * (columns - 1)) / columns;
+  const rowH = parseFloat(grid ? getComputedStyle(grid).getPropertyValue('--rowh') : '') || 100;
+  const w = b.w * colW + (b.w - 1) * gap;
+  const h = b.h * rowH + (b.h - 1) * gap;
+  const scale = Math.min(1, 280 / w, 220 / h); // the side panel has ~284px of room
+  return `<div class="preview-wrap" style="width:${w * scale}px;height:${h * scale}px">
+    <section class="block type-value preview" style="width:${w}px;height:${h}px;transform:scale(${scale});${b.colour ? `--c:var(--${b.colour})` : ''}">
+      <div class="block-body">${body(b, metricIndex())}</div></section></div>`;
+}
 
 // Table of every metric: one group row per app + group, then a row per data name with its value
 // (`allow`: rows it rejects are left out, e.g. lists when picking for a Big number)
@@ -70,6 +95,15 @@ export function editBlock(block, { isNew = false } = {}) {
         <span class="hint">The grid is ${columns} columns wide. You can also resize by dragging the corner.</span></div>
       <div class="field"><span class="lbl">Colour</span><div class="swatches">${COLOURS.map((c) => `
         <button type="button" class="swatch${c ? '' : ' none'}" data-colour="${c}" style="${c ? `--c: var(--${c})` : ''}" aria-pressed="${b.colour === c}" title="${c ? c : 'None (red/amber/green from the data)'}"></button>`).join('')}</div></div>
+      ${b.type === 'value' ? (() => {
+        const st = tileStyle(b);
+        return `<div class="field"><span class="lbl">Preview (real size, shrunk)</span>${previewHtml(b)}</div>
+        <div class="field"><span class="lbl">Layout</span><div class="style-opts">${STYLE_CHOICES.map(([key, label, opts]) => `
+          <div class="style-row"><span class="muted small-text">${esc(label)}</span><div class="sizes">${opts.map(([v, txt]) => `
+            <button type="button" class="size-btn" data-style="${key}" data-val="${v}" aria-pressed="${st[key] === v}">${esc(txt)}</button>`).join('')}</div></div>`).join('')}
+          <label class="check small-text"><input type="checkbox" id="be-prefix"${st.hidePrefix ? ' checked' : ''}> Hide the start of the name up to a colon (e.g. "In stock:")</label>
+        </div></div>`;
+      })() : ''}
       ${t.pick === 'none' ? '' : `<div class="field"><span class="lbl">Showing ${t.pick === 'one' ? (b.type === 'value' ? '(1, plus an optional 2nd shown small)' : '(1)') : `(${b.metrics.length})`}</span>
         <div class="chips">${b.metrics.length ? b.metrics.map((ref, i) => `<span class="chip"><span class="nm" title="${esc(ref)}">${esc(idx.get(ref)?.label || ref)}</span>
           ${t.pick === 'many' && i > 0 ? `<button type="button" class="x" data-up="${i}" title="Move up">↑</button>` : ''}
@@ -108,18 +142,28 @@ export function editBlock(block, { isNew = false } = {}) {
   </form>`;
   draw();
 
+  // just the preview, so typing in a box keeps its focus
+  const refreshPreview = () => {
+    const el = dlg.querySelector('.preview-wrap');
+    if (el) el.outerHTML = previewHtml(b);
+  };
+
   dlg.addEventListener('input', (e) => {
-    if (e.target.id === 'be-title') b.title = e.target.value;
+    if (e.target.id === 'be-title') { b.title = e.target.value; refreshPreview(); }
     if (e.target.id === 'be-text') b.text = e.target.value;
     if (e.target.id === 'be-q') { filter = e.target.value; drawTable(); }
     if (e.target.id === 'be-w' || e.target.id === 'be-h') {
       const w = Math.min(columns, Math.max(1, parseInt(dlg.querySelector('#be-w').value, 10) || 1));
       const h = Math.min(50, Math.max(1, parseInt(dlg.querySelector('#be-h').value, 10) || 1));
       Object.assign(b, { w, h });
-      for (const s of dlg.querySelectorAll('.size-btn')) s.setAttribute('aria-pressed', String(+s.dataset.w === w && +s.dataset.h === h));
+      refreshPreview();
+      for (const s of dlg.querySelectorAll('.size-btn[data-w]')) s.setAttribute('aria-pressed', String(+s.dataset.w === w && +s.dataset.h === h));
     }
   });
-  dlg.addEventListener('change', (e) => { if (e.target.id === 'be-src') { source = e.target.value; drawTable(); } });
+  dlg.addEventListener('change', (e) => {
+    if (e.target.id === 'be-src') { source = e.target.value; drawTable(); }
+    if (e.target.id === 'be-prefix') { b.style = { ...tileStyle(b), hidePrefix: e.target.checked }; draw(); }
+  });
   dlg.addEventListener('click', (e) => {
     const el = e.target.closest('button, tr.pick');
     if (!el) return;
@@ -133,6 +177,9 @@ export function editBlock(block, { isNew = false } = {}) {
         b.metrics = b.metrics.filter((ref) => { const m = idx.get(ref); return !m || allow(m); });
         if (now.pick === 'one') b.metrics = b.metrics.slice(0, b.type === 'value' ? 2 : 1);
       }
+      draw();
+    } else if (el.dataset.style) {
+      b.style = { ...tileStyle(b), [el.dataset.style]: el.dataset.val };
       draw();
     } else if (el.dataset.w) {
       Object.assign(b, { w: +el.dataset.w, h: +el.dataset.h });

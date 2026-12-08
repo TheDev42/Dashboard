@@ -14,6 +14,20 @@ const FILE = path.join(DATA_DIR, 'dashboard.json');
 
 export const BLOCK_TYPES = ['value', 'multi', 'bars', 'list', 'clock', 'text', 'status'];
 const COLOURS = ['', 's1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'];
+// How a Big number tile is laid out (each key: allowed values, first = default)
+export const STYLE_OPTIONS = {
+  layout: ['number-top', 'name-top', 'side'],
+  nameSize: ['s', 'm', 'l', 'xl'],
+  numberSize: ['auto', 's', 'm', 'l', 'xl'],
+  align: ['left', 'center'],
+  wrap: ['wrap', 'one-line'],
+};
+const cleanStyle = (st) => {
+  const out = {};
+  for (const [k, allowed] of Object.entries(STYLE_OPTIONS)) out[k] = allowed.includes(st?.[k]) ? st[k] : allowed[0];
+  out.hidePrefix = st?.hidePrefix === true;
+  return out;
+};
 const MIN_REFRESH = 10;
 const MAX_REFRESH = 3600;
 
@@ -121,6 +135,7 @@ function cleanBlocks(list, columns) {
       metrics: Array.isArray(b.metrics) ? b.metrics.slice(0, 30).map((m) => str(m, 200)).filter(Boolean) : [],
       colour: COLOURS.includes(b.colour) ? b.colour : '',
       text: str(b.text, 2000),
+      style: cleanStyle(b.style),
     };
   });
 }

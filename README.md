@@ -48,6 +48,9 @@ In the block editor you choose:
 - **Kind:** *Big number* (one value as large as fits, plus an optional second one in small), *Several values* (one per row),
   *Bar chart*, *List* (e.g. active rentals, overdue invoices), *Clock*, *Text*, or *Connections* (is each app answering).
 - **Size:** quick sizes (2×2, 4×3, 12×1…) or exact columns × rows.
+- **Layout** (Big number only): name above, below or beside the number; number and name sizes (S to XL); left or centred;
+  wrap long names onto more lines; and hide the start of the name up to a colon (so "In stock: 20m cable" shows as
+  "20m cable"). A preview shows the block at its real size while you change these.
 - **Colour:** an accent colour, or none, so the value takes red / amber / green from the data itself (e.g. overdue counts go red when above 0).
 - **Data:** the table lists **every data name every app sends, with its value right now**, grouped by app. Search it, filter by
   app, and click rows to pick them. Lists are only offered for List blocks and plain values for the others.
